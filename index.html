@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Jukebox Cast Receiver</title>
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d1321;
+      color: #f0f4f8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    cast-media-player {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      gap: 48px;
+      background: #161f33;
+      border: 1px solid #263554;
+      border-radius: 24px;
+      padding: 48px;
+      width: 86vw;
+      max-width: 1200px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .art {
+      width: 320px;
+      height: 320px;
+      border-radius: 16px;
+      background: #0d1321;
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 96px;
+      color: #4f6d9a;
+    }
+    .info { flex: 1; min-width: 0; }
+    .title {
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin-bottom: 14px;
+      word-wrap: break-word;
+    }
+    .artist {
+      font-size: 32px;
+      color: #38bdf8;
+      margin-bottom: 8px;
+    }
+    .album {
+      font-size: 24px;
+      color: #94a3b8;
+      margin-bottom: 36px;
+    }
+    .bar-bg {
+      width: 100%;
+      height: 14px;
+      background: #263554;
+      border-radius: 7px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0ea5e9, #22d3ee);
+      transition: width 0.4s linear;
+    }
+    .times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 22px;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <cast-media-player></cast-media-player>
+
+  <div class="card">
+    <img id="artImg" class="art" style="display:none;" />
+    <div id="artFallback" class="art">🎵</div>
+    <div class="info">
+      <div id="title" class="title">Waiting for music…</div>
+      <div id="artist" class="artist"></div>
+      <div id="album" class="album"></div>
+      <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
+      <div class="times">
+        <span id="curTime">0:00</span>
+        <span id="durTime">0:00</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const context = cast.framework.CastReceiverContext.getInstance();
+    const playerManager = context.getPlayerManager();
+
+    function fmt(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function updateMetadata() {
+      const info = playerManager.getMediaInformation();
+      const meta = (info && info.metadata) || {};
+      document.getElementById("title").textContent = meta.title || "Playing Audio";
+      document.getElementById("artist").textContent = meta.artist || meta.subtitle || "";
+      document.getElementById("album").textContent = meta.albumName || "";
+
+      const imgUrl = meta.images && meta.images.length ? meta.images[0].url : "";
+      const artImg = document.getElementById("artImg");
+      const artFallback = document.getElementById("artFallback");
+      if (imgUrl) {
+        artImg.src = imgUrl;
+        artImg.style.display = "block";
+        artFallback.style.display = "none";
+      } else {
+        artImg.style.display = "none";
+        artFallback.style.display = "flex";
+      }
+    }
+
+    playerManager.addEventListener(cast.framework.events.EventType.MEDIA_INFORMATION_CHANGED, updateMetadata);
+    playerManager.addEventListener(cast.framework.events.EventType.PLAYING, updateMetadata);
+
+    setInterval(() => {
+      const cur = playerManager.getCurrentTimeSec() || 0;
+      const dur = playerManager.getDurationSec() || 0;
+      document.getElementById("curTime").textContent = fmt(cur);
+      document.getElementById("durTime").textContent = fmt(dur);
+      const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+      document.getElementById("barFill").style.width = pct + "%";
+    }, 500);
+
+    context.start();
+  </script>
+</body>
+</html>
